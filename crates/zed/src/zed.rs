@@ -129,6 +129,8 @@ actions!(
         Minimize,
         /// Opens the default settings file.
         OpenDefaultSettings,
+        /// Shows how this build differs from official Zed and how to update it.
+        OpenMultiRepositoryBuildNotes,
         /// Opens project-specific settings file.
         OpenProjectSettingsFile,
         /// Opens the tasks panel.
@@ -237,6 +239,18 @@ pub fn init(cx: &mut App) {
                 workspace,
                 asset_str::<Assets>("licenses.md"),
                 "Open Source License Attribution",
+                "Markdown",
+                window,
+                cx,
+            );
+        });
+    })
+    .on_action(|_: &OpenMultiRepositoryBuildNotes, cx| {
+        with_active_or_new_workspace(cx, |workspace, window, cx| {
+            open_bundled_file(
+                workspace,
+                Cow::Borrowed(include_str!("../../../MULTI_REPO_GIT_PANEL.md")),
+                "Multi-Repo Build: Notes and Updating",
                 "Markdown",
                 window,
                 cx,
@@ -6473,6 +6487,38 @@ mod tests {
             active_editor.read_with(cx, |editor, cx| editor.buffer().read(cx).read_only()),
             "The underlying buffer should also be readonly for the shipped default settings"
         );
+    }
+
+    #[gpui::test]
+    async fn test_multi_repository_build_notes_open_from_the_menu_action(cx: &mut TestAppContext) {
+        let app_state = init_test(cx);
+        cx.update(init);
+
+        let project = Project::test(app_state.fs.clone(), [], cx).await;
+        let _window = cx.add_window(|window, cx| MultiWorkspace::test_new(project, window, cx));
+
+        cx.update(|cx| {
+            cx.dispatch_action(&OpenMultiRepositoryBuildNotes);
+        });
+        cx.run_until_parked();
+
+        let multi_workspace = cx.windows()[0].downcast::<MultiWorkspace>().unwrap();
+        let notes_editor = multi_workspace
+            .update(cx, |multi_workspace, _, cx| {
+                multi_workspace
+                    .workspace()
+                    .update(cx, |workspace, cx| workspace.active_item_as::<Editor>(cx))
+            })
+            .unwrap()
+            .expect("the menu action should open the build notes");
+        notes_editor.read_with(cx, |editor, cx| {
+            assert!(editor.read_only(cx));
+            assert_eq!(
+                editor.title(cx).as_ref(),
+                "Multi-Repo Build: Notes and Updating"
+            );
+            assert!(editor.text(cx).contains("## Kaip atsinaujinti"));
+        });
     }
 
     #[gpui::test]

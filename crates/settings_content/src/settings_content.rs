@@ -832,6 +832,13 @@ pub struct GitPanelSettingsContent {
     ///
     /// Default: expanded
     pub commit_editor: Option<GitPanelCommitEditor>,
+
+    /// Whether to show every repository of the workspace as its own section in
+    /// the Git panel, each with its own changes list and commit message editor.
+    /// Only applies when the workspace has more than one repository.
+    ///
+    /// Default: true
+    pub multi_repository_view: Option<bool>,
 }
 
 #[with_fallible_options]

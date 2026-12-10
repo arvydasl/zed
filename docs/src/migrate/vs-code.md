@@ -263,7 +263,7 @@ In Zed:
 
 - **Multiple projects in one window**: You can open multiple folders in the same window. Each appears in the threads sidebar on the left, and you can switch between them while preserving your layout and agent threads. See [Windows & Projects](../windows-and-projects.md).
 
-- **No workspace file format**: There’s no `.code-workspace` equivalent. Opening a folder is your project context.
+- **No workspace file format of its own**: Opening a folder is your project context. Zed reads VS Code `.code-workspace` files: opening one opens every folder it lists as one project. Zed ignores the `settings` and other sections of that file, and skips remote (`uri`) folders.
 
 - **Add Folder to Project**: If you want multiple folders in the same project (like VS Code’s multi-root), use File > Add Folder to Project. This adds another root to your current project’s file tree.
 

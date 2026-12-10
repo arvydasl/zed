@@ -746,6 +746,63 @@ async fn test_open_project_stays_in_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn test_open_dialog_opens_folders_of_code_workspace_file(cx: &mut TestAppContext) {
+    let app_state = init_test(cx);
+    app_state
+        .fs
+        .as_fake()
+        .insert_tree(
+            path!("/"),
+            json!({
+                "root": { "file.txt": "" },
+                "workspaces": {
+                    "both.code-workspace":
+                        r#"{ "folders": [{ "path": "../one" }, { "path": "../two" }] }"#,
+                },
+                "one": {},
+                "two": {},
+            }),
+        )
+        .await;
+    cx.update_global::<SettingsStore, _>(|store, cx| {
+        store.update_user_settings(cx, |settings| {
+            settings.workspace.use_system_path_prompts = Some(true);
+        });
+    });
+
+    let project = Project::test(app_state.fs.clone(), [path!("/root").as_ref()], cx).await;
+    let (multi_workspace, cx) =
+        cx.add_window_view(|window, cx| MultiWorkspace::test_new(project, window, cx));
+    let workspace =
+        multi_workspace.read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone());
+    let window_count = cx.update(|_, cx| cx.windows().len());
+
+    prompt_and_select_paths(
+        &workspace,
+        vec![PathBuf::from(path!("/workspaces/both.code-workspace"))],
+        false,
+        cx,
+    );
+
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), window_count);
+    let opened_workspace =
+        multi_workspace.read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone());
+    assert_ne!(opened_workspace, workspace);
+    opened_workspace.read_with(cx, |workspace, cx| {
+        let mut roots = workspace
+            .root_paths(cx)
+            .iter()
+            .map(|path| path.to_path_buf())
+            .collect::<Vec<_>>();
+        roots.sort();
+        assert_eq!(
+            roots,
+            vec![PathBuf::from(path!("/one")), PathBuf::from(path!("/two"))]
+        );
+    });
+}
+
+#[gpui::test]
 async fn test_open_path_prompt_window_choices(cx: &mut TestAppContext) {
     let app_state = init_test(cx);
     cx.update(|cx| {

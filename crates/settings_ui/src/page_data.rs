@@ -6568,7 +6568,7 @@ fn panels_page() -> SettingsPage {
         ]
     }
 
-    fn git_panel_section() -> [SettingsPageItem; 20] {
+    fn git_panel_section() -> [SettingsPageItem; 21] {
         [
             SettingsPageItem::SectionHeader("Git Panel"),
             SettingsPageItem::SettingItem(SettingItem {
@@ -6933,6 +6933,29 @@ fn panels_page() -> SettingsPage {
                             .scrollbar
                             .get_or_insert_default()
                             .show = value;
+                    },
+                }),
+                metadata: None,
+                files: USER,
+            }),
+            SettingsPageItem::SettingItem(SettingItem {
+                title: "Multi-Repository View",
+                description: "Whether to show every repository of the workspace as its own section, each with its own changes list and commit message editor. Only applies when the workspace has more than one repository.",
+                field: Box::new(SettingField {
+                    organization_override: None,
+                    json_path: Some("git_panel.multi_repository_view"),
+                    pick: |settings_content| {
+                        settings_content
+                            .git_panel
+                            .as_ref()?
+                            .multi_repository_view
+                            .as_ref()
+                    },
+                    write: |settings_content, value, _| {
+                        settings_content
+                            .git_panel
+                            .get_or_insert_default()
+                            .multi_repository_view = value;
                     },
                 }),
                 metadata: None,

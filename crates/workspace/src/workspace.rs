@@ -1,4 +1,5 @@
 pub mod active_file_name;
+mod code_workspace;
 pub mod dock;
 pub mod history_manager;
 pub mod invalid_item_view;
@@ -28,6 +29,8 @@ mod toolbar;
 pub mod welcome;
 pub mod workspace_error;
 mod workspace_settings;
+
+pub use code_workspace::expand_code_workspace_files;
 
 pub use dock::Panel;
 pub use multi_workspace::{
@@ -971,6 +974,9 @@ pub fn prompt_for_open_path_and_open(
         else {
             return;
         };
+        // A picked VS Code workspace file stands for the folders it lists, so
+        // it opens as a project instead of as a file in the current one.
+        let paths = code_workspace::expand_code_workspace_files(paths, app_state.fs.as_ref()).await;
         if !open_in_new_window {
             let is_local = workspace
                 .read_with(cx, |workspace, cx| workspace.project().read(cx).is_local())
@@ -11838,6 +11844,8 @@ pub fn open_paths(
     let abs_paths = abs_paths.to_vec();
 
     cx.spawn(async move |cx| {
+        let abs_paths =
+            code_workspace::expand_code_workspace_files(abs_paths, app_state.fs.as_ref()).await;
         let mut reuse_target =
             find_existing_workspace(&abs_paths, &open_options, &ProjectHost::Local, cx);
 

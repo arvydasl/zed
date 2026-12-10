@@ -73,6 +73,10 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
             items: vec![
                 MenuItem::action("About Zed", zed_actions::About),
                 MenuItem::action("Check for Updates", auto_update::Check),
+                MenuItem::action(
+                    "Multi-Repo Build: Notes and Updating",
+                    super::OpenMultiRepositoryBuildNotes,
+                ),
                 MenuItem::separator(),
                 MenuItem::submenu(Menu::new("Settings").items([
                     MenuItem::action("Open Settings", zed_actions::OpenSettings),

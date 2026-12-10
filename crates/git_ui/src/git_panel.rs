@@ -1,4 +1,5 @@
 mod branch_mode;
+mod multi_repository;
 
 use git_ui_core::askpass_modal::AskPassModal;
 pub(crate) use git_ui_core::notifications::{open_output, show_error_toast};
@@ -66,6 +67,7 @@ use language_model::{
 };
 use menu;
 use multi_buffer::ExcerptBoundaryInfo;
+use multi_repository::MultiRepositoryState;
 use notifications::status_toast::StatusToast;
 use project::{
     Fs, Project, ProjectPath,
@@ -175,6 +177,8 @@ actions!(
         ShowUncommittedChanges,
         /// Picks a base branch and shows the files changed since it.
         CompareAgainstBase,
+        /// Toggles between one section per repository and the single-repository view.
+        ToggleMultiRepositoryView,
     ]
 );
 
@@ -419,6 +423,7 @@ fn git_panel_view_options_menu(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<ContextMenu> {
+    let multi_repository_view = GitPanelSettings::get_global(cx).multi_repository_view;
     let view_options_menu_state = Rc::new(Cell::new(GitPanelViewOptionsMenuState {
         sort_by: GitPanelSettings::get_global(cx).sort_by,
         group_by: GitPanelSettings::get_global(cx).group_by,
@@ -540,6 +545,14 @@ fn git_panel_view_options_menu(
                             })
                     })
             })
+            .separator()
+            .item(
+                ContextMenuEntry::new("Multi-Repository View")
+                    .toggle(IconPosition::End, multi_repository_view)
+                    .handler(|window, cx| {
+                        window.dispatch_action(Box::new(ToggleMultiRepositoryView), cx);
+                    }),
+            )
     })
 }
 
@@ -613,6 +626,16 @@ pub fn register(workspace: &mut Workspace) {
                 panel.show_git_job_queue(window, cx);
             });
         }
+    });
+    workspace.register_action(|workspace, _: &ToggleMultiRepositoryView, _, cx| {
+        let fs = workspace.app_state().fs.clone();
+        let enabled = GitPanelSettings::get_global(cx).multi_repository_view;
+        update_settings_file(fs, cx, move |settings, _| {
+            settings
+                .git_panel
+                .get_or_insert_default()
+                .multi_repository_view = Some(!enabled);
+        });
     });
 }
 
@@ -1375,6 +1398,7 @@ pub struct GitPanel {
     change_entries: Vec<GitStatusEntry>,
     /// Diff editors look up a file's entry for every header they draw.
     change_entry_indices: HashMap<RepoPath, usize>,
+    multi_repository: MultiRepositoryState,
 }
 
 /// The layout of the commit editor within the Git panel
@@ -1819,8 +1843,10 @@ impl GitPanel {
                 branch_base: BranchBase::new(),
                 change_entries: Vec::new(),
                 change_entry_indices: HashMap::default(),
+                multi_repository: MultiRepositoryState::new(),
             };
 
+            this.init_multi_repository(window, cx);
             this.schedule_update(window, cx);
             this
         })
@@ -2865,11 +2891,15 @@ impl GitPanel {
         self.move_diff_to_entry(window, cx);
     }
 
-    fn focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
+    fn focus_editor(&mut self, action: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
         if self.active_repository.is_none() {
             return;
         }
         self.set_active_tab(GitPanelTab::Changes, window, cx);
+        if self.is_multi_repository_mode(cx) {
+            self.multi_repository_focus_editor(action, window, cx);
+            return;
+        }
         if self.commit_editor_layout.is_collapsed() {
             self.toggle_commit_editor(&ToggleCommitEditor, window, cx);
         }
@@ -7871,7 +7901,9 @@ impl GitPanel {
 
     fn render_tab_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let active_tab = self.active_tab;
-        let changes_count = if self.is_branch_mode() {
+        let changes_count = if let Some(count) = self.multi_repository_changes_count(cx) {
+            count
+        } else if self.is_branch_mode() {
             self.section_file_counts
                 .get(&Section::Branch)
                 .copied()
@@ -10161,6 +10193,9 @@ impl GitPanel {
 
 impl Render for GitPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(multi_repository_panel) = self.render_multi_repository_panel(window, cx) {
+            return multi_repository_panel;
+        }
         let project = self.project.read(cx);
         let has_entries = !self.entries.is_empty();
         let has_write_access = self.has_write_access(cx);
@@ -10300,6 +10335,7 @@ impl Render for GitPanel {
                 )
                 .with_priority(1)
             }))
+            .into_any_element()
     }
 }
 
@@ -10340,6 +10376,9 @@ impl editor::Addon for GitPanelAddon {
 
 impl Panel for GitPanel {
     fn activation_focus_handle(&self, cx: &App) -> FocusHandle {
+        if let Some(focus_handle) = self.multi_repository_activation_focus_handle(cx) {
+            return focus_handle;
+        }
         let focus_commit_editor = match self.commit_editor_layout {
             CommitEditorLayout::Collapsed => false,
             CommitEditorLayout::Expanded => true,
@@ -10395,7 +10434,9 @@ impl Panel for GitPanel {
         if !GitPanelSettings::get_global(cx).show_count_badge {
             return None;
         }
-        let total = self.changes_count;
+        let total = self
+            .multi_repository_changes_count(cx)
+            .unwrap_or(self.changes_count);
         (total > 0).then(|| total.to_string())
     }
 

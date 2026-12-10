@@ -1172,6 +1172,12 @@
     // Choices: expanded, collapsed
     // Default: expanded
     "commit_editor": "expanded",
+    // Whether to show every repository of the workspace as its own section in
+    // the git panel, each with its own changes list and commit message editor.
+    // Only applies when the workspace has more than one repository.
+    //
+    // Default: true
+    "multi_repository_view": true,
   },
   "agent": {
     // Whether the inline assistant should use streaming tools, when available

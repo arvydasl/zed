@@ -1156,7 +1156,14 @@ pub async fn derive_paths_with_position(
             parsed.path = canonicalized;
         }
 
-        result.push(parsed);
+        // A VS Code workspace file stands for the folders it lists, so that
+        // the request is treated like one that named those folders.
+        let expanded = workspace::expand_code_workspace_files(vec![parsed.path.clone()], fs).await;
+        if expanded.len() == 1 && expanded[0] == parsed.path {
+            result.push(parsed);
+        } else {
+            result.extend(expanded.into_iter().map(PathWithPosition::from_path));
+        }
     }
     result
 }
@@ -1310,6 +1317,45 @@ mod tests {
         for (input, expected_url, host, username, port, path) in cases {
             assert_ssh_parse(cx, input, expected_url, host, username, port, path);
         }
+    }
+
+    #[gpui::test]
+    async fn test_derive_paths_with_position_expands_code_workspace_files(cx: &mut TestAppContext) {
+        let app_state = init_test(cx);
+        let fs = app_state.fs.as_fake();
+
+        fs.insert_tree(
+            path!("/root"),
+            json!({
+                "workspaces": {
+                    "all.code-workspace":
+                        r#"{ "folders": [{ "path": "../one" }, { "path": "../two two" }] }"#,
+                },
+                "one": {},
+                "two two": {},
+                "notes.txt": "",
+            }),
+        )
+        .await;
+
+        let inputs = vec![
+            path!("/root/workspaces/all.code-workspace").to_string(),
+            path!("/root/notes.txt").to_string(),
+        ];
+        let result = derive_paths_with_position(fs.as_ref(), inputs).await;
+
+        let paths: Vec<_> = result
+            .iter()
+            .map(|p| p.path.to_string_lossy().to_string())
+            .collect();
+        assert_eq!(
+            paths,
+            vec![
+                path!("/root/one").to_string(),
+                path!("/root/two two").to_string(),
+                path!("/root/notes.txt").to_string(),
+            ]
+        );
     }
 
     #[gpui::test]
