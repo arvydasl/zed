@@ -236,9 +236,6 @@ argumentu, „Open with“ / „Atidaryti naudojant“ Windows Explorer) ir per
 **File → Open File…** (Windows'e **File → Open Folder…** leidžia rinktis tik aplankus).
 Atidarius vieną kartą, tas pats aplankų rinkinys lieka **File → Open Recent** sąraše.
 
-> **Pastaba:** File → Open File… palaikymas pridėtas 2026-12-10 po paskutinio release
-> surinkimo. Jis veiks tik perrinkus `zed.exe` (`cargo build --release -p zed`, Zed turi
-> būti uždarytas). Iki tol tokį failą Open File… atveria kaip tekstą.
 Atidaromi visi
 `folders[].path` aplankai (santykiniai keliai skaičiuojami nuo paties failo vietos,
 leidžiami komentarai ir kableliai gale). Neegzistuojantys aplankai praleidžiami.
@@ -512,6 +509,8 @@ Pele release build lange išbandyta (rezultatai sutikrinti su `git`):
 - Meniu ☰ → „Multi-Repo Build: Notes and Updating“ atvėrė šį aprašą.
 - Perjungimas į seną vaizdą mygtuku ir atgal per „View Options → Multi-Repository View“.
 - Suskleista sekcija liko suskleista uždarius ir vėl paleidus Zed.
+- **File → Open File…** su `.code-workspace` (2026-12-11, perrinktas release): tame pačiame
+  lange atsivėrė visi trys faile nurodyti aplankai, Git panelėje – trys sekcijos.
 
 ### Kas nepatikrinta
 
@@ -522,10 +521,8 @@ Pele release build lange išbandyta (rezultatai sutikrinti su `git`):
   pull tikrintas tik testu su tikru `git`).
 - **Slinkimas su labai daug failų.**
 - **Push / pull su slaptažodžiu ar SSH raktu** – bandyti tik vietiniai bare remote.
-- **File → Open File…** su `.code-workspace` tikrintas tik automatiniu testu
-  (`open_path_prompt` crate: `test_open_dialog_opens_folders_of_code_workspace_file`),
-  gyvai – ne, nes release dar neperrinktas. „Open with“ iš Windows Explorer nebandytas
-  (naudoja tą patį kelią kaip išbandyta komandinė eilutė).
+- **„Open with“ iš Windows Explorer** su `.code-workspace` nebandytas (naudoja tą patį
+  kelią kaip išbandyta komandinė eilutė).
 - **Pervadinimas** matytas tik gyvai: neparuoštas pervadinimas rodomas kaip ištrintas
   senas ir naujas neseksamas failas (taip jį mato ir `git status`).
 - Visas Zed testų rinkinys (`cargo test --workspace`) nevykdytas; iš `zed` crate vykdyti
